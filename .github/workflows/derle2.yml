@@ -1,0 +1,21 @@
+name: iPhone uygulaması 2
+on: [push, workflow_dispatch]
+permissions: { contents: read }
+jobs:
+  derle:
+    runs-on: macos-26-intel
+    timeout-minutes: 60
+    steps:
+      - uses: actions/checkout@v4
+      - run: unzip -qo "$(ls *.zip | sort -V | tail -1)" && brew install xcodegen
+      - name: Derle
+        working-directory: mac-iphone
+        run: |
+          set -o pipefail
+          xcodegen generate
+          xcodebuild build -project MacPaneli.xcodeproj -scheme MacPaneli -configuration Release -destination 'generic/platform=iOS' -derivedDataPath cikti CODE_SIGNING_ALLOWED=NO -quiet 2>&1 | tee log || { grep 'error:' log | sort -u | head -9 | sed 's/^/::error::/'; exit 1; }
+          mkdir Payload
+          cp -R cikti/Build/Products/Release-iphoneos/MacPaneli.app Payload/
+          zip -qry MacPaneli.ipa Payload
+      - uses: actions/upload-artifact@v4
+        with: { name: MacPaneli, path: mac-iphone/MacPaneli.ipa, if-no-files-found: error }
